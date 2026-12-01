@@ -1,0 +1,44 @@
+name: Dooners sync
+description: Tell Dooners what shipped. Dooners proposes product-manifest updates and drafts release posts for review.
+author: Dooners
+branding:
+  icon: send
+  color: gray-dark
+
+inputs:
+  api-key:
+    description: Dooners API key (store it as a secret, e.g. secrets.DOONERS_API_KEY).
+    required: true
+  brand:
+    description: Brand name or id. Not needed when the key is bound to one brand.
+    required: false
+    default: ""
+  studio-url:
+    description: Dooners address (only change this for self-hosted or staging).
+    required: false
+    default: https://dooners.xyz
+  from:
+    description: Optional commit or tag to start after. Default is the last release Dooners processed, then the last tag, then the last 20 commits.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Report the release to Dooners
+      # Push and release events always run; deployment_status only when the deploy succeeded.
+      if: github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success'
+      shell: bash
+      env:
+        STUDIO_API_KEY: ${{ inputs.api-key }}
+        STUDIO_URL: ${{ inputs.studio-url }}
+        STUDIO_BRAND: ${{ inputs.brand }}
+        STUDIO_FROM: ${{ inputs.from }}
+      run: |
+        if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+          echo "Shallow checkout; fetching full history (set fetch-depth: 0 on actions/checkout to skip this)."
+          git fetch --quiet --unshallow --tags || git fetch --quiet --tags || true
+        fi
+        args=(sync)
+        if [ -n "$STUDIO_FROM" ]; then args+=(--from "$STUDIO_FROM"); fi
+        node "$GITHUB_ACTION_PATH/bin/studio.mjs" "${args[@]}"
