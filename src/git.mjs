@@ -17,7 +17,7 @@ function git(args, cwd, { allowFail = false } = {}) {
 /** The repo root, or a clear error when we're not in one. */
 export function repoRoot(cwd = process.cwd()) {
   const r = git(["rev-parse", "--show-toplevel"], cwd, { allowFail: true });
-  if (!r) throw new GitError("Not a git repository. Run studio sync inside the repo you deploy.");
+  if (!r) throw new GitError("Not a git repository. Run dooners sync inside the repo you deploy.");
   if (!git(["rev-parse", "--verify", "-q", "HEAD"], r, { allowFail: true })) throw new GitError("This repo has no commits yet.");
   return r;
 }

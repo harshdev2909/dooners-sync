@@ -1,15 +1,15 @@
 // `dooners` CLI: login, sync, manifest. Node 20+, no dependencies.
 import { createInterface } from "node:readline";
-import { credentials, loadUserConfig, saveUserConfig, loadRepoConfig, loadState, saveState, configPath, DEFAULT_URL } from "./config.mjs";
+import { env, credentials, loadUserConfig, saveUserConfig, loadRepoConfig, loadState, saveState, configPath, DEFAULT_URL } from "./config.mjs";
 import * as g from "./git.mjs";
 import { resolveFrom, buildPayload, summarize } from "./range.mjs";
 import { waitForRelease, POLL_TIMEOUT_MS } from "./poll.mjs";
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const HELP = `dooners ${VERSION}: tell Dooners what shipped.
 
 Usage
-  dooners login                 Save an API key (or set STUDIO_API_KEY)
+  dooners login                 Save an API key (or set DOONERS_API_KEY)
   dooners sync [options]        Report commits since the last sync
   dooners manifest [--brand n]  Print the brand's current product manifest
 
@@ -19,7 +19,7 @@ sync options
   --version <v>     Release name (default: the tag at HEAD, if any)
   --notes <text>    Release notes to send along
   --dry-run         Print the payload; send nothing
-  --url <url>       Studio address (default: STUDIO_URL or ${DEFAULT_URL})
+  --url <url>       Dooners address (default: DOONERS_URL or ${DEFAULT_URL})
 `;
 
 class UserError extends Error {}
@@ -42,12 +42,12 @@ export function parseArgs(argv) {
 }
 
 async function api(method, path, { key, url }, body) {
-  if (!key) throw new UserError("No API key. Run `dooners login`, or set STUDIO_API_KEY (create a key in Dooners under Settings).");
+  if (!key) throw new UserError("No API key. Run `dooners login`, or set DOONERS_API_KEY (create a key in Dooners under Settings).");
   let res;
   try {
     res = await fetch(url + path, {
       method,
-      headers: { Authorization: `Bearer ${key}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), "User-Agent": `studio-cli/${VERSION}`, ...(process.env.GITHUB_ACTIONS ? { "x-studio-source": "action" } : {}) },
+      headers: { Authorization: `Bearer ${key}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), "User-Agent": `dooners-cli/${VERSION}`, ...(process.env.GITHUB_ACTIONS ? { "x-studio-source": "action" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(300_000),
     });
@@ -73,7 +73,7 @@ async function ask(question, { hidden = false } = {}) {
 }
 
 async function login(flags) {
-  const key = process.env.STUDIO_API_KEY?.trim() || (await ask("Paste your Studio API key: ", { hidden: true }));
+  const key = env("API_KEY") || (await ask("Paste your Dooners API key: ", { hidden: true }));
   if (!/^stu_live_[A-Za-z0-9_-]{32,64}$/.test(key)) throw new UserError("That doesn't look like a Dooners key (they start with stu_live_).");
   const { url } = credentials(flags);
   try {
@@ -96,9 +96,9 @@ async function manifest(flags) {
 async function sync(flags) {
   const root = g.repoRoot();
   const repoCfg = loadRepoConfig(root);
-  const brand = flags.brand || process.env.STUDIO_BRAND || repoCfg.brand || undefined;
+  const brand = flags.brand || env("BRAND") || repoCfg.brand || undefined;
   const creds = credentials(flags);
-  if (!creds.key && !flags.dryRun) throw new UserError("No API key. Run `dooners login`, or set STUDIO_API_KEY (create a key in Dooners under Settings).");
+  if (!creds.key && !flags.dryRun) throw new UserError("No API key. Run `dooners login`, or set DOONERS_API_KEY (create a key in Dooners under Settings).");
   const stateKey = brand ?? "";
   const state = loadState(root);
   const headSha = g.head(root);
@@ -119,7 +119,7 @@ async function sync(flags) {
 
   const commits = g.commitsIn(range.from, root, range.limit);
   if (!commits.length) { console.log("No commits to sync (merge commits are skipped)."); return; }
-  const version = flags.version || process.env.STUDIO_VERSION || g.tagAtHead(root) || (process.env.GITHUB_REF_TYPE === "tag" ? process.env.GITHUB_REF_NAME : undefined);
+  const version = flags.version || env("VERSION") || g.tagAtHead(root) || (process.env.GITHUB_REF_TYPE === "tag" ? process.env.GITHUB_REF_NAME : undefined);
   const { body, dropped, truncated, pathsTruncated } = buildPayload({
     commits, diffPaths: g.changedPaths(range.from, root), config: repoCfg, from: range.from, head: headSha, brand, version,
     prs: g.prTitles(range.from, root), source: process.env.GITHUB_ACTIONS ? "action" : "cli",
@@ -169,7 +169,7 @@ export async function main(argv) {
     else throw new UserError(`Unknown command "${cmd}". Run dooners --help.`);
     return 0;
   } catch (e) {
-    if (e instanceof UserError || e instanceof g.GitError || /studio\.config\.json|isn't valid JSON|isn't an ancestor/.test(e.message)) { console.error(`dooners: ${e.message}`); return 1; }
+    if (e instanceof UserError || e instanceof g.GitError || /(dooners|studio)\.config\.json|isn't valid JSON|isn't an ancestor/.test(e.message)) { console.error(`dooners: ${e.message}`); return 1; }
     console.error(`dooners: unexpected error: ${e.stack ?? e}`);
     return 2;
   }

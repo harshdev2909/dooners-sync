@@ -1,4 +1,4 @@
-// Pure helpers for `studio sync`: picking the commit range, parsing git output, matching
+// Pure helpers for `dooners sync`: picking the commit range, parsing git output, matching
 // globs and building the payload. No I/O here, so it's all unit-tested (range.test.mjs).
 
 export const MAX_COMMITS = 200;
@@ -13,8 +13,8 @@ export const LOG_FORMAT = `${RS}%H${FS}%an${FS}%aI${FS}%s${FS}%b${FS}`;
 const SHA = /^[0-9a-f]{7,40}$/i;
 
 /**
- * Where the release starts. Candidates in order: --from, the repo's .studio/state.json,
- * the last release Studio processed for this brand, the last tag before HEAD. A candidate
+ * Where the release starts. Candidates in order: --from, the repo's .dooners/state.json,
+ * the last release Dooners processed for this brand, the last tag before HEAD. A candidate
  * only counts if it is an ancestor of HEAD (and isn't HEAD itself). With none, fall back to
  * the last FALLBACK_COUNT commits.
  * @param {{ flag?: string|null, state?: string|null, server?: string|null, tag?: string|null, head: string, isAncestor: (sha: string) => boolean }} o
@@ -27,7 +27,7 @@ export function resolveFrom(o) {
     if (!o.isAncestor(o.flag)) throw new Error(`--from ${o.flag} isn't an ancestor of HEAD.`);
     return { from: o.flag, reason: "--from" };
   }
-  for (const [sha, reason] of [[o.state, "last sync from this repo"], [o.server, "last release Studio saw"]]) {
+  for (const [sha, reason] of [[o.state, "last sync from this repo"], [o.server, "last release Dooners saw"]]) {
     if (!sha) continue;
     if (same(sha, o.head)) return { from: sha, reason, upToDate: true };
     if (o.isAncestor(sha)) return { from: sha, reason };
@@ -113,7 +113,7 @@ export function buildPayload({ commits, diffPaths, config = {}, from, head, bran
 
 /** The few lines a human reads after a sync. */
 export function summarize(res, { url, count, range }) {
-  const lines = [`Synced ${count} commit${count === 1 ? "" : "s"} (${range}) to ${res.brand ?? "Studio"}.`];
+  const lines = [`Synced ${count} commit${count === 1 ? "" : "s"} (${range}) to ${res.brand ?? "Dooners"}.`];
   if (res.duplicate) lines[0] = `Already synced ${range}; showing the earlier result.`;
   if (res.summary) lines.push(`  ${res.summary}`);
   const changes = (res.proposals ?? []).reduce((n, p) => n + (p.changes?.length ?? 0), 0);

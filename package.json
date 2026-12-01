@@ -1,10 +1,10 @@
 {
   "name": "@dooners/cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "GitHub Action: tell Dooners what shipped on every deploy.",
   "type": "module",
   "bin": {
-    "dooners": "bin/studio.mjs"
+    "dooners": "bin/dooners.mjs"
   },
   "files": [
     "bin",
