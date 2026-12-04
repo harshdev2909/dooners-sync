@@ -1,6 +1,6 @@
 name: Dooners sync
 description: Tell Dooners what shipped. Dooners proposes product-manifest updates and drafts release posts for review.
-author: Harsh Sharma
+author: Dooners
 branding:
   icon: send
   color: gray-dark
